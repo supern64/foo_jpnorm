@@ -3,7 +3,7 @@
 ## Disclaimer
 
 This is AI slop of the very highest degree. I have not read, nor do I understand what half of this code is doing. *EVERY* line of code is AI-generated, and the only reason I made this was because I don't see any other component that does this, and I wanted it for myself. I am intentionally leaving the license up in the air. Please feel free to make an alternative that is more stable, more usable, better-maintained, and I will gladly switch to it.  
-If you are still willing to use this, please keep in mind that I am not responsible for any data loss, or anything else that may happen to your fb2k instance after this. You have been warned.
+If you are still willing to use this, please keep in mind that I am not responsible for any data loss, or anything else that may happen to your fb2k instance after this. No support should be expected. You have been warned.
 
 ## Information
 
