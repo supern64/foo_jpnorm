@@ -1,0 +1,101 @@
+﻿// Dialog templates. Positions are placeholders: the dialog lays its controls out in code.
+#pragma code_page(65001)
+
+#include "resource.h"
+#include <winres.h>
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+IDD_READINGS DIALOGEX 0, 0, 470, 280
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPCHILDREN
+EXSTYLE WS_EX_APPWINDOW
+CAPTION "Japanese readings"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    LTEXT           "Fi&eld:", IDC_FIELD_FILTER_LABEL, 0, 0, 10, 8
+    COMBOBOX        IDC_FIELD_FILTER, 0, 0, 10, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Fi&nd:", IDC_FIELD_SEARCH_LABEL, 0, 0, 10, 8
+    EDITTEXT        IDC_FIELD_SEARCH, 0, 0, 10, 14, ES_AUTOHSCROLL
+    CONTROL         "", IDC_FIELD_LIST, "SysListView32", LVS_REPORT | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 0, 0, 10, 10
+    LTEXT           "&Text:", IDC_FIELD_TEXT_LABEL, 0, 0, 10, 8
+    EDITTEXT        IDC_FIELD_TEXT, 0, 0, 10, 14, ES_AUTOHSCROLL | ES_READONLY
+    PUSHBUTTON      "Always read se&lection as...", IDC_FIELD_TO_PHRASE, 0, 0, 10, 14
+    LTEXT           "&Reading:", IDC_FIELD_READING_LABEL, 0, 0, 10, 8
+    EDITTEXT        IDC_FIELD_READING, 0, 0, 10, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "&Set", IDC_FIELD_SET, 0, 0, 10, 14
+    PUSHBUTTON      "Rese&t", IDC_FIELD_RESET, 0, 0, 10, 14
+    LTEXT           "", IDC_FIELD_PREVIEW, 0, 0, 10, 8, SS_NOPREFIX | SS_ENDELLIPSIS
+
+    CONTROL         "", IDC_PHRASE_LIST, "SysListView32", LVS_REPORT | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 0, 0, 10, 10
+    LTEXT           "&Phrase:", IDC_PHRASE_TEXT_LABEL, 0, 0, 10, 8
+    EDITTEXT        IDC_PHRASE_TEXT, 0, 0, 10, 14, ES_AUTOHSCROLL
+    LTEXT           "&Reading:", IDC_PHRASE_READING_LABEL, 0, 0, 10, 8
+    EDITTEXT        IDC_PHRASE_READING, 0, 0, 10, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "&Add / update", IDC_PHRASE_SET, 0, 0, 10, 14
+    PUSHBUTTON      "Re&move", IDC_PHRASE_REMOVE, 0, 0, 10, 14
+    LTEXT           "", IDC_PHRASE_PREVIEW, 0, 0, 10, 8, SS_NOPREFIX | SS_ENDELLIPSIS
+
+    PUSHBUTTON      "&Import...", IDC_IMPORT, 0, 0, 10, 14
+    PUSHBUTTON      "E&xport...", IDC_EXPORT, 0, 0, 10, 14
+    PUSHBUTTON      "Close", IDCANCEL, 0, 0, 10, 14
+    CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP | WS_CLIPSIBLINGS, 0, 0, 10, 10
+END
+
+IDD_PREFS_PANEL DIALOGEX 0, 0, 332, 288
+STYLE DS_SETFONT | DS_FIXEDSYS | DS_CONTROL | WS_CHILD
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    GROUPBOX        "Views", IDC_STATIC, 0, 0, 332, 146
+    LISTBOX         IDC_PV_LIST, 7, 12, 120, 128, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+    LTEXT           "&Name:", IDC_STATIC, 134, 13, 60, 8
+    EDITTEXT        IDC_PV_NAME, 134, 23, 191, 14, ES_AUTOHSCROLL
+    LTEXT           "&Pattern (titleformat; | separates tree levels; %<field>% gives one entry per value):", IDC_STATIC, 134, 42, 191, 16
+    EDITTEXT        IDC_PV_PATTERN, 134, 60, 191, 42, ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL
+    PUSHBUTTON      "N&ew", IDC_PV_NEW, 134, 108, 45, 14
+    PUSHBUTTON      "&Remove", IDC_PV_REMOVE, 183, 108, 45, 14
+    PUSHBUTTON      "Move &up", IDC_PV_UP, 232, 108, 45, 14
+    PUSHBUTTON      "Move do&wn", IDC_PV_DOWN, 281, 108, 44, 14
+    PUSHBUTTON      "Restore &default views", IDC_PV_DEFAULTS, 134, 126, 94, 14
+
+    GROUPBOX        "Actions", IDC_STATIC, 0, 152, 332, 136
+    LTEXT           "Double-click:", IDC_STATIC, 7, 166, 70, 8
+    COMBOBOX        IDC_PA_DBL, 80, 164, 130, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Middle-click:", IDC_STATIC, 7, 184, 70, 8
+    COMBOBOX        IDC_PA_MID, 80, 182, 130, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Enter key:", IDC_STATIC, 7, 202, 70, 8
+    LTEXT           "Shift+Enter adds to the current playlist.", IDC_STATIC, 214, 199, 112, 16
+    COMBOBOX        IDC_PA_ENTER, 80, 200, 130, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Send to playlist:", IDC_STATIC, 7, 220, 70, 8
+    EDITTEXT        IDC_PA_PLAYLIST, 80, 218, 130, 14, ES_AUTOHSCROLL
+    LTEXT           "Expand filter results of up to", IDC_STATIC, 7, 238, 100, 8
+    EDITTEXT        IDC_PA_EXPAND, 108, 236, 30, 14, ES_NUMBER
+    LTEXT           "tracks (0 = never)", IDC_STATIC, 142, 238, 100, 8
+    CONTROL         "Send to the playlist when a node is &selected", IDC_PA_AUTOSEND, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 7, 255, 160, 10
+    CONTROL         "Show readings in &tooltips", IDC_PA_TOOLTIP, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 172, 255, 153, 10
+    LTEXT           "The filter box, view selector, ""All Music"" node and counts are set per panel: right-click the panel > Panel options.", IDC_STATIC, 7, 268, 318, 16
+END
+
+IDD_PREFS_MATCHING DIALOGEX 0, 0, 332, 288
+STYLE DS_SETFONT | DS_FIXEDSYS | DS_CONTROL | WS_CHILD
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    LTEXT           "&Indexed fields (meta field names, separated by semicolons):", IDC_STATIC, 0, 2, 332, 8
+    EDITTEXT        IDC_PM_FIELDS, 0, 12, 332, 14, ES_AUTOHSCROLL
+    GROUPBOX        "Matching rules", IDC_STATIC, 0, 32, 332, 96
+    CONTROL         "Treat romanization systems alike (shi = si, tsu = tu, fu = hu, ji = zi, shimbun = shinbun)", IDC_PM_RULE_SYSTEMS, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 7, 44, 318, 10
+    CONTROL         "Ignore long vowels (toukyou = tokyo = tōkyō)", IDC_PM_RULE_LONG, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 7, 58, 318, 10
+    CONTROL         "Read えい as e (sensei = sense; matches more loosely)", IDC_PM_RULE_EI, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 7, 72, 318, 10
+    CONTROL         "Read ヴ and v as b (vaiorin = baiorin)", IDC_PM_RULE_V, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 7, 86, 318, 10
+    CONTROL         "Read を and wo as o", IDC_PM_RULE_WO, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 7, 100, 318, 10
+    CONTROL         "Ignore repeated n (konnichiwa = konichiwa)", IDC_PM_RULE_N, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 7, 114, 318, 10
+    LTEXT           "Changing the fields or rules re-indexes the library when you click Apply.", IDC_STATIC, 0, 132, 332, 8
+
+    GROUPBOX        "Readings", IDC_STATIC, 0, 146, 332, 142
+    LTEXT           "", IDC_PM_INFO, 7, 158, 318, 58, SS_NOPREFIX
+    PUSHBUTTON      "Edit &phrases...", IDC_PM_EDIT, 7, 222, 70, 14
+    PUSHBUTTON      "Imp&ort...", IDC_PM_IMPORT, 81, 222, 55, 14
+    PUSHBUTTON      "E&xport...", IDC_PM_EXPORT, 140, 222, 55, 14
+    PUSHBUTTON      "Re&build index", IDC_PM_REBUILD, 7, 242, 70, 14
+    PUSHBUTTON      "&Clear reading cache", IDC_PM_CLEAR, 81, 242, 90, 14
+    LTEXT           "Readings for one track's fields: right-click tracks > Edit Japanese readings... Import and Export cover phrases and per-track readings.", IDC_STATIC, 7, 262, 318, 20
+END

@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    Applies to every project under this folder, including the vendored SDK projects in sdk/ (left unmodified).
+    toolset.props forces one toolset on all of them: LTCG needs every project built by the same compiler.
+    v143 matches the VC runtime foobar2000 ships (14.44); code built with a newer toolset is not supported
+    against an older runtime. Needs "C++ ATL for v143 build tools" installed.
+    Override with: msbuild /p:JpnormToolset=v145
+  -->
+  <PropertyGroup>
+    <JpnormToolset Condition="'$(JpnormToolset)'==''">v143</JpnormToolset>
+    <ForceImportBeforeCppProps>$(MSBuildThisFileDirectory)toolset.props</ForceImportBeforeCppProps>
+  </PropertyGroup>
+</Project>

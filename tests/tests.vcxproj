@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Console test runner for normalize, reader and store. Run: tools\test.ps1 -->
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{A9162D83-3434-4D91-A3F1-B267BD4FF02C}</ProjectGuid>
+    <RootNamespace>tests</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>Unicode</CharacterSet>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="..\jpnorm.props" />
+  <PropertyGroup>
+    <TargetName>jpnorm_tests</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(JpnormRoot)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <AdditionalDependencies>advapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="test_index.cpp" />
+    <ClCompile Include="test_main.cpp" />
+    <ClCompile Include="test_tree.cpp" />
+    <ClCompile Include="test_normalize.cpp" />
+    <ClCompile Include="test_overrides.cpp" />
+    <ClCompile Include="test_reader.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="test.h" />
+    <ClInclude Include="test_support.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\src\normalize\normalize.vcxproj">
+      <Project>{4d7a96d1-8f83-4a26-9cec-c355262e8194}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\src\reader\reader.vcxproj">
+      <Project>{c1725359-a4f5-4c49-8c95-7c23121e2f14}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\src\store\store.vcxproj">
+      <Project>{97ce33d5-cb56-4ec0-979e-dfd0175adf7e}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\third_party\mecab\mecab.vcxproj">
+      <Project>{0b6f05a2-523c-4bfc-b4e9-f79177d828fe}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\third_party\sqlite\sqlite.vcxproj">
+      <Project>{a8e28465-20cf-4966-ac12-7f65b6848322}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

@@ -1,0 +1,2 @@
+﻿SQLite (https://www.sqlite.org) is in the public domain.
+See https://www.sqlite.org/copyright.html

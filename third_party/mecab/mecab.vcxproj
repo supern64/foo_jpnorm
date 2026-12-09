@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!--
+    MeCab 0.996 (taku910/mecab @ 61b90ba) as a static library. Sources in src/ are unmodified.
+    Same objects as upstream's Makefile.msvc.in, minus libmecab.cpp (DllMain + C API; we use the C++ API).
+    win_shims.cpp supplies the two globals the other sources need from it; msvc_compat.h patches build issues.
+    Built as C++14: the code uses `register` and std::binary_function.
+    _UNICODE makes MeCab open files through UTF-8 -> UTF-16 (WPATH), so paths are passed as UTF-8.
+  -->
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{0B6F05A2-523C-4BFC-B4E9-F79177D828FE}</ProjectGuid>
+    <RootNamespace>mecab</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <CharacterSet>Unicode</CharacterSet>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="..\..\jpnorm.props" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp14</LanguageStandard>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <ForcedIncludeFiles>$(MSBuildThisFileDirectory)msvc_compat.h</ForcedIncludeFiles>
+      <!-- DLL_EXPORT: otherwise mecab.h declares the API dllimport. Consumers define it too (see mecab.props). -->
+      <PreprocessorDefinitions>DLL_EXPORT;HAVE_UNSIGNED_LONG_LONG_INT;_CRT_SECURE_NO_DEPRECATE;_CRT_SECURE_NO_WARNINGS;MECAB_USE_THREAD;HAVE_WINDOWS_H;DIC_VERSION=102;VERSION="0.996";PACKAGE="mecab";MECAB_DEFAULT_RC="";UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <DisableSpecificWarnings>4800;4305;4244;4267;4996;5033;4018;4101;4146</DisableSpecificWarnings>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\char_property.cpp" />
+    <ClCompile Include="src\connector.cpp" />
+    <ClCompile Include="src\context_id.cpp" />
+    <ClCompile Include="src\dictionary.cpp" />
+    <ClCompile Include="src\dictionary_compiler.cpp" />
+    <ClCompile Include="src\dictionary_generator.cpp" />
+    <ClCompile Include="src\dictionary_rewriter.cpp" />
+    <ClCompile Include="src\eval.cpp" />
+    <ClCompile Include="src\feature_index.cpp" />
+    <ClCompile Include="src\iconv_utils.cpp" />
+    <ClCompile Include="src\lbfgs.cpp" />
+    <ClCompile Include="src\learner.cpp" />
+    <ClCompile Include="src\learner_tagger.cpp" />
+    <ClCompile Include="src\nbest_generator.cpp" />
+    <ClCompile Include="src\param.cpp" />
+    <ClCompile Include="src\string_buffer.cpp" />
+    <ClCompile Include="src\tagger.cpp" />
+    <ClCompile Include="src\tokenizer.cpp" />
+    <ClCompile Include="src\utils.cpp" />
+    <ClCompile Include="src\viterbi.cpp" />
+    <ClCompile Include="src\writer.cpp" />
+    <ClCompile Include="win_shims.cpp">
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\mecab.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

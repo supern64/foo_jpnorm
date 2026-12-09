@@ -1,0 +1,6 @@
+<Project>
+  <!-- Imported by Microsoft.Cpp.props through ForceImportBeforeCppProps; see Directory.Build.props. -->
+  <PropertyGroup>
+    <PlatformToolset>$(JpnormToolset)</PlatformToolset>
+  </PropertyGroup>
+</Project>

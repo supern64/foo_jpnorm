@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    Applies to every project under this folder, including the vendored SDK projects in sdk/.
+    The SDK expects WTL on the include path but does not ship it; we vendor the headers in third_party/wtl.
+    Imported late (targets), so this appends to the IncludePath the VC props already set.
+  -->
+  <PropertyGroup>
+    <IncludePath>$(IncludePath);$(MSBuildThisFileDirectory)third_party\wtl\Include</IncludePath>
+  </PropertyGroup>
+</Project>

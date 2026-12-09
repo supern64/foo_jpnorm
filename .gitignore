@@ -1,0 +1,14 @@
+# Our build output
+/_build/
+/_dist/
+
+# Build output the vendored SDK projects write next to themselves and next to the solution
+/x64/
+/sdk/**/Debug/
+/sdk/**/Release/
+/sdk/**/x64/
+
+# Visual Studio
+.vs/
+*.user
+*.aps
