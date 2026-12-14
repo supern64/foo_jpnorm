@@ -1,0 +1,2 @@
+# Store text files with LF; checkouts use the platform line ending (CRLF on Windows).
+* text=auto

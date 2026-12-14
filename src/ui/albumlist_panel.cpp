@@ -20,6 +20,7 @@
 
 #include <windowsx.h>
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -103,6 +104,97 @@ private:
 	ULONG refs_ = 1;
 };
 
+// ---- clear button --------------------------------------------------------------------------
+
+// The ✕ inside the right end of the filter box. A child of the edit (which gets WS_CLIPCHILDREN
+// and a right margin so text never runs under it); shown only while the box has text. It never
+// takes the focus, so typing continues in the box after a click.
+class ClearButton : public CWindowImpl<ClearButton> {
+public:
+	DECLARE_WND_CLASS_EX(TEXT("jpnorm_ClearButton"), CS_HREDRAW | CS_VREDRAW, -1);
+
+	std::function<void()> on_click;
+	COLORREF bg = RGB(255, 255, 255), fg = RGB(0, 0, 0), dim = RGB(128, 128, 128), hot_bg = RGB(229, 229, 229);
+
+	BEGIN_MSG_MAP_EX(ClearButton)
+		MSG_WM_PAINT(OnPaint)
+		MSG_WM_ERASEBKGND(OnEraseBkgnd)
+		MSG_WM_MOUSEMOVE(OnMouseMove)
+		MSG_WM_MOUSELEAVE(OnMouseLeave)
+		MSG_WM_LBUTTONDOWN(OnLButtonDown)
+		MSG_WM_LBUTTONUP(OnLButtonUp)
+		MSG_WM_CAPTURECHANGED(OnCaptureChanged)
+		MSG_WM_SETCURSOR(OnSetCursor)
+	END_MSG_MAP()
+
+private:
+	BOOL OnEraseBkgnd(CDCHandle) { return TRUE; }
+
+	void OnPaint(CDCHandle) {
+		CPaintDC dc(*this);
+		CRect rc;
+		GetClientRect(&rc);
+		dc.FillSolidRect(&rc, hot_ ? hot_bg : bg);
+		// An X of two strokes, about 40% of the button, centred.
+		const int s = (std::max)(4, (int)(rc.Height() * 2 / 5) & ~1);
+		const int x0 = rc.left + (rc.Width() - s) / 2, y0 = rc.top + (rc.Height() - s) / 2;
+		const int width = (std::max)(1, rc.Height() / 14);
+		CPen pen;
+		pen.CreatePen(PS_SOLID, width, hot_ ? fg : dim);
+		HGDIOBJ old = ::SelectObject(dc, pen); // (SelectPen is a windowsx.h macro)
+		dc.MoveTo(x0, y0);
+		dc.LineTo(x0 + s + 1, y0 + s + 1);
+		dc.MoveTo(x0 + s, y0);
+		dc.LineTo(x0 - 1, y0 + s + 1);
+		::SelectObject(dc, old);
+	}
+
+	void set_hot(bool h) {
+		if (hot_ == h) return;
+		hot_ = h;
+		Invalidate(FALSE);
+	}
+
+	void OnMouseMove(UINT, CPoint pt) {
+		CRect rc;
+		GetClientRect(&rc);
+		set_hot(rc.PtInRect(pt) != FALSE);
+		if (!tracking_) {
+			TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, m_hWnd, 0 };
+			tracking_ = TrackMouseEvent(&tme) != FALSE;
+		}
+	}
+	void OnMouseLeave() {
+		tracking_ = false;
+		if (GetCapture() != m_hWnd) set_hot(false);
+	}
+	void OnLButtonDown(UINT, CPoint) {
+		SetCapture(); // no SetFocus: the caret stays in the box
+		set_hot(true);
+	}
+	void OnLButtonUp(UINT, CPoint pt) {
+		if (GetCapture() != m_hWnd) return;
+		ReleaseCapture();
+		CRect rc;
+		GetClientRect(&rc);
+		if (rc.PtInRect(pt) && on_click) on_click();
+	}
+	void OnCaptureChanged(CWindow) {
+		CPoint pt;
+		GetCursorPos(&pt);
+		ScreenToClient(&pt);
+		CRect rc;
+		GetClientRect(&rc);
+		set_hot(rc.PtInRect(pt) != FALSE);
+	}
+	BOOL OnSetCursor(CWindow, UINT, UINT) {
+		::SetCursor(::LoadCursor(nullptr, IDC_ARROW)); // not the edit's I-beam
+		return TRUE;
+	}
+
+	bool hot_ = false, tracking_ = false;
+};
+
 // ---- the panel ---------------------------------------------------------------------------
 
 std::wstring wide(std::string_view s) { return utf8_to_wide(s); }
@@ -175,11 +267,13 @@ private:
 			WS_CHILD | WS_VISIBLE | WS_TABSTOP | TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS | TVS_INFOTIP,
 			WS_EX_CLIENTEDGE, IDC_TREE);
 		combo_.Create(*this, rcDefault, nullptr, WS_CHILD | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST, 0, IDC_VIEW);
-		edit_.Create(*this, rcDefault, nullptr, WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, WS_EX_CLIENTEDGE, IDC_FILTER);
+		edit_.Create(*this, rcDefault, nullptr, WS_CHILD | WS_TABSTOP | WS_CLIPCHILDREN | ES_AUTOHSCROLL, WS_EX_CLIENTEDGE, IDC_FILTER);
 		edit_.SetCueBannerText(L"Filter: kana, romaji or kanji", TRUE);
 		tree().SetExtendedStyle(TVS_EX_DOUBLEBUFFER | TVS_EX_AUTOHSCROLL, TVS_EX_DOUBLEBUFFER | TVS_EX_AUTOHSCROLL);
 
 		dark_.AddDialogWithControls(*this);
+		clear_.Create(edit_, rcDefault, nullptr, WS_CHILD);
+		clear_.on_click = [this] { clear_filter(); };
 		apply_look();
 		fill_view_combo();
 
@@ -218,8 +312,26 @@ private:
 		tree().SetBkColor(bg_);
 		tree().SetTextColor(fg_);
 		bg_brush_.reset(CreateSolidBrush(bg_));
+		if (m_callback->is_dark_mode()) {
+			clear_.bg = bg_;
+			clear_.fg = fg_;
+			clear_.dim = blend(fg_, bg_, 60);
+			clear_.hot_bg = blend(fg_, bg_, 18);
+		} else {
+			clear_.bg = GetSysColor(COLOR_WINDOW);
+			clear_.fg = GetSysColor(COLOR_WINDOWTEXT);
+			clear_.dim = GetSysColor(COLOR_GRAYTEXT);
+			clear_.hot_bg = blend(clear_.fg, clear_.bg, 12);
+		}
+		if (clear_.m_hWnd) clear_.Invalidate(FALSE);
 		layout();
 		Invalidate();
+	}
+
+	// `pct` percent of a over b.
+	static COLORREF blend(COLORREF a, COLORREF b, int pct) {
+		auto mix = [&](int x, int y) { return (BYTE)((x * pct + y * (100 - pct)) / 100); };
+		return RGB(mix(GetRValue(a), GetRValue(b)), mix(GetGValue(a), GetGValue(b)), mix(GetBValue(a), GetBValue(b)));
 	}
 
 	BOOL OnEraseBkgnd(CDCHandle dc) {
@@ -259,6 +371,7 @@ private:
 			if (filter) {
 				const int x = view ? view_w + gap : 0;
 				edit_.SetWindowPos(nullptr, x, y, (std::max)(0, (int)rc.Width() - x), h, SWP_NOZORDER | SWP_NOACTIVATE);
+				place_clear_button();
 			}
 			bar = h + gap;
 		}
@@ -266,6 +379,28 @@ private:
 	}
 
 	void OnSize(UINT, CSize) { layout(); }
+
+	// The clear button fills the right end of the box's client area; the box keeps its text clear of it.
+	void place_clear_button() {
+		if (!clear_.m_hWnd) return;
+		CRect cr;
+		edit_.GetClientRect(&cr);
+		const int size = cr.Height();
+		clear_.SetWindowPos(nullptr, cr.right - size, 0, size, size, SWP_NOZORDER | SWP_NOACTIVATE);
+		edit_.SetMargins(LOWORD(edit_.GetMargins()), size);
+		update_clear_button();
+	}
+
+	void update_clear_button() {
+		if (clear_.m_hWnd) clear_.ShowWindow(edit_.GetWindowTextLength() > 0 ? SW_SHOWNA : SW_HIDE);
+	}
+
+	void clear_filter() {
+		edit_.SetWindowText(L"");
+		KillTimer(kTimerFilter);
+		rebuild(true);
+		edit_.SetFocus();
+	}
 
 	// ---- views ----------------------------------------------------------------------------
 
@@ -316,7 +451,10 @@ private:
 
 	// ---- filter ---------------------------------------------------------------------------
 
-	void OnFilterChange(UINT, int, CWindow) { SetTimer(kTimerFilter, kFilterDelayMs); }
+	void OnFilterChange(UINT, int, CWindow) {
+		update_clear_button();
+		SetTimer(kTimerFilter, kFilterDelayMs);
+	}
 
 	void OnTimer(UINT_PTR id) {
 		if (id != kTimerFilter) {
@@ -337,9 +475,7 @@ private:
 
 	void OnEditKeyDown(UINT vk, UINT, UINT) {
 		if (vk == VK_ESCAPE) {
-			edit_.SetWindowText(L"");
-			KillTimer(kTimerFilter);
-			rebuild(true);
+			clear_filter();
 			return;
 		}
 		if (vk == VK_RETURN || vk == VK_UP || vk == VK_DOWN) {
@@ -827,6 +963,7 @@ private:
 
 	CComboBox combo_;
 	CContainedWindowT<CEdit> edit_;
+	ClearButton clear_;
 	CContainedWindowT<CTreeViewCtrl> tree_;
 	fb2k::CCoreDarkModeHooks dark_;
 	COLORREF bg_ = RGB(255, 255, 255), fg_ = RGB(0, 0, 0);

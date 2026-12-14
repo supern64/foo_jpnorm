@@ -286,6 +286,9 @@ Later changes (after milestone 7):
   Counter sound changes (さんぼん, いっぽん) are not produced.
 - **Tooltip on a track node:** shows the reading of the title only, not the whole label with its
   track number. A field override on the title is shown.
+- **Clear button:** a ✕ inside the right end of the filter box (a `ClearButton` child of the
+  edit, which gets WS_CLIPCHILDREN and a right margin), shown only while the box has text.
+  Clicking it clears the filter like Escape and leaves the caret in the box.
 - **Reading tooltip** can be turned off: Preferences > Album List (JP) > "Show readings in
   tooltips" (on by default).
 - **'|' in tag values** (an album named "||:Caesura of Despair") no longer splits tree levels.

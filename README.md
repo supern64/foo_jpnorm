@@ -19,6 +19,7 @@ hiragana, katakana, romaji and kanji readings. See [PLAN.md](PLAN.md) for the de
   `トーキョー` and `東京` all find 東京. Digits in tags also match their reading: `さんまいめ`
   or `sanmaime` finds 3枚目の地図. Text with foobar2000 query operators in upper case
   (`%genre% IS anime`), or starting with `=`, is passed to foobar2000's own search.
+  The ✕ at the right of the box, or Escape, clears it.
 - **Keys:**
   - **Enter** replaces the current playlist with the selected node and starts playing it.
   - **Shift+Enter** adds the node to the current playlist.
