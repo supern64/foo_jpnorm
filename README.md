@@ -20,9 +20,14 @@ hiragana, katakana, romaji and kanji readings. See [PLAN.md](PLAN.md) for the de
   or `sanmaime` finds 3枚目の地図. Text with foobar2000 query operators in upper case
   (`%genre% IS anime`), or starting with `=`, is passed to foobar2000's own search.
   The ✕ at the right of the box, or Escape, clears it.
+- **Selecting:** Ctrl+click adds or removes a node, Shift+click and Shift+arrow keys select a
+  range. Enter, the right-click menu and dragging act on all selected nodes.
+- **Views:** the defaults are Album List's own patterns. *by folder structure* starts at the
+  folders inside your Media Library folder; view patterns can use `%relative_path%` (the
+  path below the library folder) for that.
 - **Keys:**
-  - **Enter** replaces the current playlist with the selected node and starts playing it.
-  - **Shift+Enter** adds the node to the current playlist.
+  - **Enter** replaces the current playlist with the selected nodes and starts playing them.
+  - **Shift+Enter** adds the selected nodes to the current playlist.
   - Enter, double-click and middle-click can be changed in Preferences.
 - **Fix a reading:** right-click tracks and choose **Edit Japanese readings...**.
   - The *Fields* tab sets a reading for one track's title, artist or album.

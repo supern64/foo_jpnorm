@@ -10,9 +10,19 @@ namespace {
 
 #define TRACK_LEVEL "[[%discnumber%.]%tracknumber%. ][%track artist% - ]%title%"
 
-// Same set as Album List's defaults. Stored as "name\tpattern" lines.
+// The same patterns as Album List's defaults. Stored as "name\tpattern" lines.
+// %relative_path% is the path below the Media Library folder (see the panel's LibraryPathHook).
 const char kDefaultViews[] =
 	"by album\t%album%[ '['%album artist%']']|" TRACK_LEVEL "\n"
+	"by artist\t%<artist>%|%album%|" TRACK_LEVEL "\n"
+	"by artist/album\t[%album artist% - ]['['%year%']' ]%album%|" TRACK_LEVEL "\n"
+	"by genre\t%<genre>%|[%album artist% - ]%album%|" TRACK_LEVEL "\n"
+	"by year\t%year%|[%album artist% - ]%album%|" TRACK_LEVEL "\n"
+	"by folder structure\t$replace(%relative_path%,\\,|)\n";
+
+// Defaults of earlier versions. A stored view with one of these exact name/pattern pairs was
+// never edited, so it is moved to the current default pattern.
+const char kOldDefaultViews[] =
 	"by artist\t%<artist>%|[%album%|]" TRACK_LEVEL "\n"
 	"by artist/album\t%album artist%|%album%|" TRACK_LEVEL "\n"
 	"by genre\t%<genre>%|%album artist%|%album%|" TRACK_LEVEL "\n"
@@ -46,7 +56,22 @@ const char* const kDefaultViewName = "by artist/album";
 
 std::vector<View> get_views() {
 	std::vector<View> out = parse(cfg_views.get().c_str());
-	if (out.empty()) out.push_back({ kDefaultViewName, "%album artist%|%album%|" TRACK_LEVEL });
+	bool migrated = false;
+	const std::vector<View> old = parse(kOldDefaultViews), now = parse(kDefaultViews);
+	for (View& v : out) {
+		for (const View& o : old) {
+			if (v.name != o.name || v.pattern != o.pattern) continue;
+			for (const View& n : now)
+				if (n.name == v.name) v.pattern = n.pattern;
+			migrated = true;
+		}
+	}
+	if (migrated) {
+		std::string all;
+		for (const auto& v : out) all += v.name + "\t" + v.pattern + "\n";
+		cfg_views = all.c_str();
+	}
+	if (out.empty()) out = now;
 	return out;
 }
 

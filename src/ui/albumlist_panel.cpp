@@ -25,6 +25,7 @@
 #include <optional>
 #include <set>
 #include <unordered_map>
+#include <unordered_set>
 
 // Album List (JP): a Default UI panel that copies the built-in Album List (view-pattern tree +
 // filter box) with the Japanese-aware filter from LibraryIndex.
@@ -195,6 +196,30 @@ private:
 	bool hot_ = false, tracking_ = false;
 };
 
+// ---- %relative_path% ---------------------------------------------------------------------
+
+// Adds %relative_path% to view patterns: the track's path below the Media Library folder it is
+// in ("hololive\Artist\01.flac" for Z:\Media\Music\hololive\... with the library folder
+// Z:\Media\Music), as Album List's "by folder structure" shows it. Outside the library: the
+// full display path.
+class LibraryPathHook : public titleformat_hook {
+public:
+	explicit LibraryPathHook(const metadb_handle_ptr& track) : track_(track) {}
+
+	bool process_field(titleformat_text_out* out, const char* name, t_size len, bool& found) override {
+		if (pfc::stricmp_ascii_ex(name, len, "relative_path", SIZE_MAX) != 0) return false;
+		pfc::string8 path;
+		if (!library_manager::get()->get_relative_path(track_, path)) filesystem::g_get_display_path(track_->get_path(), path);
+		out->write(titleformat_inputtypes::meta, path.c_str(), path.length());
+		found = !path.is_empty();
+		return true;
+	}
+	bool process_function(titleformat_text_out*, const char*, t_size, titleformat_hook_function_params*, bool&) override { return false; }
+
+private:
+	metadb_handle_ptr track_;
+};
+
 // ---- the panel ---------------------------------------------------------------------------
 
 std::wstring wide(std::string_view s) { return utf8_to_wide(s); }
@@ -255,6 +280,7 @@ public:
 		MESSAGE_HANDLER_EX(WM_GETDLGCODE, OnTreeGetDlgCode)
 		MSG_WM_KEYDOWN(OnTreeKey)
 		MSG_WM_CHAR(OnTreeChar)
+		MSG_WM_LBUTTONDOWN(OnTreeLButtonDown)
 		MESSAGE_HANDLER_EX(WM_MBUTTONDOWN, OnTreeMiddleDown)
 	END_MSG_MAP()
 
@@ -521,7 +547,8 @@ private:
 	// The tree levels of a track; a '|' in a tag value stays inside its level.
 	std::vector<std::string> format_levels(const metadb_handle_ptr& track, const std::string& spec) {
 		pfc::string8 formatted;
-		track->format_title(nullptr, formatted, script(spec), nullptr);
+		LibraryPathHook hook(track);
+		track->format_title(&hook, formatted, script(spec), nullptr);
 		return TreeModel::split_levels(formatted.c_str(), TreeModel::kLevelMark);
 	}
 
@@ -602,6 +629,7 @@ private:
 		t.SetRedraw(FALSE);
 		t.DeleteAllItems();
 		nodes_.clear();
+		anchor_ = nullptr;
 
 		const auto root = model_.root();
 		nodes_.push_back({ root, "", true });
@@ -667,6 +695,23 @@ private:
 		auto* nm = reinterpret_cast<NMTREEVIEW*>(hdr);
 		// "All Music" (node 0, only shown with show_root) cannot be collapsed.
 		if ((nm->action & (TVE_COLLAPSE | TVE_EXPAND)) == TVE_COLLAPSE && (size_t)nm->itemNew.lParam == 0 && settings_.show_root) return TRUE;
+		if ((nm->action & (TVE_COLLAPSE | TVE_EXPAND)) == TVE_COLLAPSE) {
+			// Items hidden by the collapse leave the selection.
+			std::vector<HTREEITEM> stack;
+			CTreeViewCtrl t = tree();
+			for (HTREEITEM c = t.GetChildItem(nm->itemNew.hItem); c; c = t.GetNextSiblingItem(c)) stack.push_back(c);
+			bool changed = false;
+			while (!stack.empty()) {
+				HTREEITEM i = stack.back();
+				stack.pop_back();
+				if (is_selected(i) && i != t.GetSelectedItem()) {
+					t.SetItemState(i, 0, TVIS_SELECTED);
+					changed = true;
+				}
+				for (HTREEITEM c = t.GetChildItem(i); c; c = t.GetNextSiblingItem(c)) stack.push_back(c);
+			}
+			if (changed) update_selection();
+		}
 		if (nm->action & TVE_EXPAND) {
 			const size_t idx = (size_t)nm->itemNew.lParam;
 			if (idx < nodes_.size() && !nodes_[idx].populated) {
@@ -719,16 +764,141 @@ private:
 		return out;
 	}
 
+	// ---- multiple selection ----------------------------------------------------------------
+	// A tree control selects one item, the caret. Ctrl+click, Shift+click and Shift+arrow keys
+	// select more by setting TVIS_SELECTED on other items, which the tree draws as selected. The
+	// selection is the visible items that carry that state, in tree order.
+
+	std::vector<HTREEITEM> visible_items() {
+		std::vector<HTREEITEM> out;
+		CTreeViewCtrl t = tree();
+		for (HTREEITEM i = t.GetRootItem(); i; i = t.GetNextVisibleItem(i)) out.push_back(i);
+		return out;
+	}
+
+	bool is_selected(HTREEITEM i) { return i && (tree().GetItemState(i, TVIS_SELECTED) & TVIS_SELECTED) != 0; }
+
+	std::vector<HTREEITEM> selected_items() {
+		std::vector<HTREEITEM> out;
+		for (HTREEITEM i : visible_items())
+			if (is_selected(i)) out.push_back(i);
+		if (out.empty())
+			if (HTREEITEM c = tree().GetSelectedItem()) out.push_back(c);
+		return out;
+	}
+
+	// Visible items from a to b, both included, in either order.
+	std::set<HTREEITEM> range(HTREEITEM a, HTREEITEM b) {
+		std::set<HTREEITEM> out;
+		bool in = false;
+		for (HTREEITEM i : visible_items()) {
+			if (i == a || i == b) {
+				out.insert(i);
+				if (a != b) in = !in;
+			} else if (in) {
+				out.insert(i);
+			}
+		}
+		return out;
+	}
+
+	// Puts the caret on `caret` and leaves exactly `want` selected.
+	void set_selection(HTREEITEM caret, const std::set<HTREEITEM>& want) {
+		CTreeViewCtrl t = tree();
+		if (t.GetSelectedItem() != caret) {
+			moving_caret_ = true;
+			t.SelectItem(caret);
+			moving_caret_ = false;
+		}
+		for (HTREEITEM i : visible_items()) t.SetItemState(i, want.count(i) ? TVIS_SELECTED : 0, TVIS_SELECTED);
+		update_selection();
+	}
+
+	void select_only_caret() {
+		HTREEITEM c = tree().GetSelectedItem();
+		set_selection(c, c ? std::set<HTREEITEM>{ c } : std::set<HTREEITEM>{});
+		anchor_ = c;
+	}
+
+	bool anchor_visible() {
+		if (!anchor_) return false;
+		for (HTREEITEM i : visible_items())
+			if (i == anchor_) return true;
+		return false;
+	}
+
+	// The tracks of all selected nodes in tree order, each once.
+	metadb_handle_list selection_tracks() {
+		const std::vector<HTREEITEM> sel = selected_items();
+		if (sel.size() == 1) return tracks_of(sel[0]);
+		metadb_handle_list out;
+		std::unordered_set<uint32_t> seen;
+		for (HTREEITEM i : sel)
+			if (NodeData* n = node_of(i))
+				for (uint32_t id : model_.items(n->node))
+					if (seen.insert(id).second) out.add_item(items_[id]);
+		return out;
+	}
+
+	// The tracks a click on `item` acts on: the whole selection if the item is part of it.
+	metadb_handle_list tracks_for(HTREEITEM item) {
+		return is_selected(item) ? selection_tracks() : tracks_of(item);
+	}
+
 	void update_selection() {
-		if (selection_.is_valid()) selection_->set_selection_ex(tracks_of(tree().GetSelectedItem()), contextmenu_item::caller_media_library_viewer);
+		if (selection_.is_valid()) selection_->set_selection_ex(selection_tracks(), contextmenu_item::caller_media_library_viewer);
+	}
+
+	void auto_send() {
+		if (config::auto_send()) run_action(Action::Send, selection_tracks());
+	}
+
+	void OnTreeLButtonDown(UINT keys, CPoint pt) {
+		UINT flags = 0;
+		HTREEITEM item = tree().HitTest(pt, &flags);
+		const bool on_item = item && (flags & TVHT_ONITEM);
+		const bool ctrl = (keys & MK_CONTROL) != 0, shift = (keys & MK_SHIFT) != 0;
+		if (!on_item) {
+			SetMsgHandled(FALSE);
+			return;
+		}
+		if (!ctrl && !shift) {
+			// The tree's own click: a drag of a selected node takes the whole selection along;
+			// otherwise the click selects only the clicked node.
+			dragged_ = false;
+			tree_.DefWindowProc(WM_LBUTTONDOWN, keys, MAKELPARAM(pt.x, pt.y));
+			if (!dragged_ && tree().GetSelectedItem() == item) select_only_caret();
+			return;
+		}
+		tree_.SetFocus();
+		std::set<HTREEITEM> want;
+		if (ctrl)
+			for (HTREEITEM i : selected_items()) want.insert(i);
+		if (shift) {
+			if (!anchor_visible()) anchor_ = tree().GetSelectedItem() ? tree().GetSelectedItem() : item;
+			for (HTREEITEM i : range(anchor_, item)) want.insert(i);
+		} else if (!want.erase(item)) {
+			want.insert(item);
+			anchor_ = item;
+		} else {
+			anchor_ = item;
+		}
+		set_selection(item, want);
+		auto_send();
 	}
 
 	LRESULT OnSelChanged(LPNMHDR hdr) {
-		update_selection();
-		// Only selections made by the user: rebuilding the tree also selects nodes.
+		if (moving_caret_) return 0;
 		const auto* nm = reinterpret_cast<NMTREEVIEW*>(hdr);
-		if (config::auto_send() && (nm->action == TVC_BYMOUSE || nm->action == TVC_BYKEYBOARD))
-			run_action(Action::Send, tracks_of(nm->itemNew.hItem));
+		HTREEITEM now = nm->itemNew.hItem;
+		if (nm->action == TVC_BYKEYBOARD && GetKeyState(VK_SHIFT) < 0 && now) {
+			if (!anchor_visible()) anchor_ = nm->itemOld.hItem ? nm->itemOld.hItem : now;
+			set_selection(now, range(anchor_, now));
+		} else {
+			select_only_caret();
+		}
+		// Only selections made by the user: rebuilding the tree also selects nodes.
+		if (nm->action == TVC_BYMOUSE || nm->action == TVC_BYKEYBOARD) auto_send();
 		return 0;
 	}
 	LRESULT OnTreeFocus(LPNMHDR) {
@@ -779,7 +949,7 @@ private:
 		HTREEITEM item = item_under_cursor();
 		if (!item) return 0;
 		// Returning 1 stops the tree from also expanding/collapsing the node, as in Album List.
-		return run_action(config::double_click_action(), tracks_of(item)) ? 1 : 0;
+		return run_action(config::double_click_action(), tracks_for(item)) ? 1 : 0;
 	}
 
 	// foobar2000's message loop runs dialog navigation over the main window, which turns Enter and
@@ -800,7 +970,7 @@ private:
 		}
 		HTREEITEM sel = tree().GetSelectedItem();
 		const Action a = GetKeyState(VK_SHIFT) < 0 ? Action::Add : config::enter_action();
-		if (!run_action(a, tracks_of(sel)) && sel) tree().Expand(sel, TVE_TOGGLE);
+		if (!run_action(a, selection_tracks()) && sel) tree().Expand(sel, TVE_TOGGLE);
 	}
 
 	void OnTreeChar(TCHAR ch, UINT, UINT) {
@@ -811,13 +981,14 @@ private:
 	LRESULT OnTreeMiddleDown(UINT, WPARAM, LPARAM lp) {
 		UINT flags = 0;
 		HTREEITEM item = tree().HitTest(CPoint(GET_X_LPARAM(lp), GET_Y_LPARAM(lp)), &flags);
-		if (item && (flags & TVHT_ONITEM)) run_action(config::middle_click_action(), tracks_of(item));
+		if (item && (flags & TVHT_ONITEM)) run_action(config::middle_click_action(), tracks_for(item));
 		return 0;
 	}
 
 	LRESULT OnBeginDrag(LPNMHDR hdr) {
 		auto* nm = reinterpret_cast<NMTREEVIEW*>(hdr);
-		const metadb_handle_list tracks = tracks_of(nm->itemNew.hItem);
+		dragged_ = true;
+		const metadb_handle_list tracks = tracks_for(nm->itemNew.hItem);
 		if (tracks.get_count() == 0) return 0;
 		pfc::com_ptr_t<IDataObject> data = playlist_incoming_item_filter::get()->create_dataobject_ex(tracks);
 		if (data.is_empty()) return 0;
@@ -860,10 +1031,10 @@ private:
 			UINT flags = 0;
 			item = t.HitTest(cpt, &flags);
 			if (!(flags & TVHT_ONITEM)) item = nullptr;
-			if (item) t.SelectItem(item);
+			if (item && !is_selected(item)) t.SelectItem(item);
 		}
 
-		const metadb_handle_list tracks = tracks_of(item);
+		const metadb_handle_list tracks = item ? tracks_for(item) : metadb_handle_list();
 		CMenu menu;
 		WIN32_OP(menu.CreatePopupMenu());
 		contextmenu_manager::ptr cm;
@@ -960,6 +1131,9 @@ private:
 	std::vector<NodeData> nodes_;
 	std::set<std::string> expanded_;
 	std::optional<std::string> selected_;
+	HTREEITEM anchor_ = nullptr;       // where Shift+click / Shift+arrow ranges start
+	bool moving_caret_ = false;        // set_selection() is moving the caret
+	bool dragged_ = false;             // a drag started during the tree's own click handling
 
 	CComboBox combo_;
 	CContainedWindowT<CEdit> edit_;

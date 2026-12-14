@@ -272,6 +272,18 @@ Original plan:
   foobar2000.
 
 Later changes (after milestone 7):
+- **Multiple selection:** the tree control selects one item (the caret); Ctrl+click,
+  Shift+click and Shift+arrow keys set TVIS_SELECTED on other visible items, which the tree
+  draws as selected. The selection is the visible items with that state, in tree order; its
+  tracks (each once) go to the selection manager, Enter, the context menu and drags. A plain
+  click selects one node unless it starts a drag of a selected node. Collapsing a node drops
+  its hidden descendants from the selection.
+- **Default views = Album List's patterns** (by album, by artist, by artist/album, by genre,
+  by year). Stored views still equal to an earlier default are moved to the new pattern; edited
+  views are left alone.
+- **%relative_path%** (titleformat hook in the panel): the path below the Media Library folder,
+  from `library_manager::get_relative_path`. "by folder structure" is
+  `$replace(%relative_path%,\,|)`, so its first level is the folders inside the library folder.
 - **Enter / Shift+Enter:** Enter defaults to "Replace current playlist and play", a new action
   (plain "Replace current playlist" is also offered). Shift+Enter always adds to the current
   playlist. The tree and the filter answer WM_GETDLGCODE with DLGC_WANTMESSAGE for Enter and
